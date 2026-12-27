@@ -101,6 +101,23 @@ def fresh(x_ch=0.0, width=22.0):
     return st
 
 
+def test_repeated_fill_does_not_regrade_the_banks():
+    st = fresh()
+    st.set_channel_depth(2.0)
+    st.incise(-18.0)
+    st.aggrade(-5.0, age=10.0)
+    before = st.bodies.copy()
+
+    st.aggrade(-5.0, age=20.0)
+
+    assert st.bodies == before
+    assert st.deposited == st.area_out == st.sediment_out == 0.0
+    assert not any(st.eroded.values())
+    # A real lateral move at this same bed elevation still erodes.
+    st.migrate(40.0)
+    assert st.sediment_out > 0.0
+
+
 def test_centered_incision_is_symmetric_about_the_channel():
     st = fresh(0.0, 22.0)
     st.incise(-15.0)

@@ -63,6 +63,23 @@ def test_aggrade_fills_and_raises_bed():
     assert tp.deposited > 0.0
 
 
+def test_same_level_fill_does_not_create_a_deposit():
+    tp = fresh()
+    tp.set_channel_width(22.0)
+    tp.incise(-18.0)
+    tp.aggrade(-5.0, age=10.0)
+    before = tp.bodies.copy()
+    surfaces = tp.surfaces.copy()
+
+    tp.aggrade(-5.0, age=20.0)
+
+    assert tp.bodies == before
+    assert tp.surfaces == surfaces
+    assert tp.deposited == tp.sediment_out == 0.0
+    tp.aggrade(-3.0, age=30.0)
+    assert tp.provenance["alluvium_fill_1"]["age"] == 30.0
+
+
 def test_repeated_aggradation_accumulates():
     # Each aggradation is its own body, so successive fills stack up.
     tp = fresh()
