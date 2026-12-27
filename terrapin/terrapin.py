@@ -106,6 +106,11 @@ class Terrapin(object):
         formation time. Its top is the live valley floor until a later incision
         strands it as a fill terrace.
         """
+        if z_fill == self.z_ch:
+            # The existing floor is not a new deposit or a new surface.
+            self.deposited = 0.
+            self.sediment_out = 0.
+            return
         name = "alluvium_fill_%d" % self._n_fill
         self.bodies, self.deposited = geometry.aggrade(
             self.bodies, z_fill, self._domain(z_fill), name=name)

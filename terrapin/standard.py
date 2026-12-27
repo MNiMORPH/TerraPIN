@@ -144,6 +144,13 @@ class StandardTerrapin(object):
         self._fill_banks(age)
         self._coalesce_bodies()
 
+    def _no_transport(self):
+        """Clear the last operation's fluxes without changing the valley."""
+        self.eroded = {n: 0.0 for n in self.bodies}
+        self.deposited = 0.0
+        self.area_out = 0.0
+        self.sediment_out = 0.0
+
     def migrate(self, x_new, at_capacity=False, age=None):
         """
         Migrate the channel laterally to x_new at the current bed elevation,
@@ -166,10 +173,7 @@ class StandardTerrapin(object):
         reported sediment_out is the net export (eroded minus any belt deposited).
         """
         if x_new == self.x_ch:
-            self.eroded = {n: 0.0 for n in self.bodies}
-            self.deposited = 0.0
-            self.area_out = 0.0
-            self.sediment_out = 0.0
+            self._no_transport()
             return
         # migration is the horizontal (z unchanged) case of the sweep
         self.sweep(x_new, self.z_ch, at_capacity=at_capacity, age=age)
@@ -226,7 +230,12 @@ class StandardTerrapin(object):
         """
         # aggradation is the in-place (x unchanged) case of the deposition sweep:
         # the bed rises to z_fill - channel_depth
-        self.sweep(self.x_ch, z_fill - self.channel_depth, age=age)
+        z_bed = z_fill - self.channel_depth
+        if z_bed == self.z_ch:
+            # A level sweep would cut the existing banks back to repose.
+            self._no_transport()
+            return
+        self.sweep(self.x_ch, z_bed, age=age)
 
     def sweep(self, x1, z1, at_capacity=False, age=None):
         """
