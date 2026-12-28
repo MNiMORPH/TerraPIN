@@ -258,7 +258,7 @@ class StandardTerrapin(object):
 
     # ---------------------------- hillslope processes ------------------------
 
-    def retreat(self, side, dx):
+    def retreat(self, side, dx, age=None):
         """
         Slope retreat on a valley wall ('left' or 'right') -- the model's hillslope
         (river-absent) counterpart to the channel's fluvial work.
@@ -269,6 +269,11 @@ class StandardTerrapin(object):
         lower face, so repeated calls retreat only the still-exposed face and the
         pile grows against the retreating wall (the retreat decelerates as more face
         is shielded). Mass is conserved: the shed rock becomes the talus solid.
+
+        Supply an optional age (a point or a (start, end) span) for this event.
+        A growing apron records the span from the first addition to the latest,
+        in the driver's time order. An undated addition leaves the span unknown
+        until the river removes the apron and a new one begins.
 
         The talus is placed by geometry.colluvial_pile in the bounded wall-strath
         corner; the cumulative shed volume is read back from the existing pile
@@ -294,9 +299,12 @@ class StandardTerrapin(object):
             voidbox = box(self.x_ch, strath_z, maxx + 1.0, top_z)
             xoff = dx
         slab = rock.intersection(translate(openair, xoff=xoff)).intersection(band)
-        self.eroded = {n: (g.intersection(slab).area if "colluvium" not in n else 0.0)
+        # Migration can leave empty channel belts. GEOS cannot always overlay
+        # an empty polygon with a slab containing both lines and polygons.
+        exposed = {n for n, g in self.bodies.items() if "colluvium" not in n and not g.is_empty}
+        self.eroded = {n: (g.intersection(slab).area if n in exposed else 0.0)
                        for n, g in self.bodies.items()}
-        self.bodies = {n: (g.difference(slab) if "colluvium" not in n else g)
+        self.bodies = {n: (g.difference(slab) if n in exposed else g)
                        for n, g in self.bodies.items()}
         shed = sum(self.eroded.values())            # bulk rock removed
         shed_solid = self._eroded_solid()           # its solid (bedrock full, alluvium * (1-lambda))
@@ -320,8 +328,13 @@ class StandardTerrapin(object):
         if side == "right":
             pile = _reflect(pile, self.x_ch)
         self.bodies[tname] = pile
-        self._record_deposit(tname, kind="colluvium", age=None)
         self.deposited = pile.area - (talus.area if has_talus else 0.0)
+        previous = self.provenance.get(tname, {}).get("age") if has_talus else None
+        if shed_solid <= 0 or self.deposited <= 0:
+            age = previous
+        elif has_talus:
+            age = self._accumulation_age(previous, age)
+        self._record_deposit(tname, kind="colluvium", age=age)
         self.area_out = shed - self.deposited                    # net bulk export
         self.sediment_out = shed_solid - self._solid(tname, self.deposited)   # net solid
         self._coalesce_bodies()
@@ -438,6 +451,15 @@ class StandardTerrapin(object):
     # -------------------------------- helpers --------------------------------
 
     _PROBE = 1e-4       # vertical nudge to sample the material just under a surface
+
+    @staticmethod
+    def _accumulation_age(previous, addition):
+        """Combine successive additions, including ages measured before present."""
+        if previous is None or addition is None:
+            return None
+        start = previous[0] if isinstance(previous, tuple) else previous
+        end = addition[1] if isinstance(addition, tuple) else addition
+        return (start, end)
 
     def _record_deposit(self, name, kind, age):
         """Log a body's provenance: origin, formation age, and porosity lambda_p (so

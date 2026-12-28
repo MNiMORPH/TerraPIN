@@ -18,7 +18,8 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   strath** — the strath-terrace-forming process the discrete ops could only step.
 - **`retreat(side, dx)`** — the first **hillslope** process: a valley wall retreats
   parallel and sheds **talus** (colluvium) at its base, burying it as the apron
-  grows. The river-absent counterpart to the channel's fluvial work.
+  grows. The optional `age` tracks the accumulation window of each surviving
+  apron, including after the river removes a previous one.
 - **Per-body porosity (`lambda_p`)** — each body converts bulk area to a **solid**
   sediment volume, `area * (1 - lambda_p)` (bedrock 0; alluvium/colluvium 0.35;
   overridable via `set_porosities`). `sediment_out` is now the net **solid**
