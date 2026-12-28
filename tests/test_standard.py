@@ -486,6 +486,51 @@ def test_retreat_sheds_talus_conserving_mass():
     assert np.isclose(talus.bounds[1], st.z_ch, atol=1e-6)
 
 
+def test_retreat_dates_the_accumulation_window_without_changing_the_pile():
+    st, undated = _abandoned_left_wall(), _abandoned_left_wall()
+    # Ages before present decrease over time. Keep the driver's ordering.
+    for age, expected in [((15, 12), (15, 12)), (9, (15, 9)), ((8, 5), (15, 5))]:
+        st.retreat("left", 2.0, age=age)
+        undated.retreat("left", 2.0)
+        assert st.provenance["colluvium_left"]["age"] == expected
+        assert undated.provenance["colluvium_left"]["age"] is None
+        assert st.bodies["colluvium_left"].equals(undated.bodies["colluvium_left"])
+        assert np.isclose(st.sediment_out, undated.sediment_out)
+
+
+def test_retreat_only_dates_material_added_to_the_apron():
+    st = _abandoned_left_wall()
+    st.retreat("left", 2.0, age=10)
+    st.retreat("left", 0.0, age=20)
+    assert st.provenance["colluvium_left"]["age"] == 10
+    st.retreat("left", 2.0)                      # unknown end of accumulation
+    assert st.provenance["colluvium_left"]["age"] is None
+    st.retreat("left", 2.0, age=30)
+    assert st.provenance["colluvium_left"]["age"] is None
+
+
+def test_retreat_dates_the_right_apron_in_forward_time():
+    st = fresh(0.0, 16.0)
+    st.set_channel_depth(4.0)
+    st.establish_channel(); st.incise(-12.0); st.migrate(-45.0)
+    st.retreat("right", 2.0, age=0)
+    st.retreat("right", 2.0, age=(5, 10))
+    assert st.provenance["colluvium_right"]["age"] == (0, 10)
+
+
+@pytest.mark.parametrize("kwargs, expected", [({}, None), ({"age": 25}, 25)])
+def test_retreat_after_the_river_erases_an_apron_starts_a_new_age(kwargs, expected):
+    st = _abandoned_left_wall()
+    st.retreat("left", 2.0)
+    st.migrate(-45.0)                           # plane away the old talus and belt
+    st.migrate(45.0)
+    assert st.bodies["colluvium_left"].is_empty
+    st.retreat("left", 2.0, **kwargs)
+    assert st.provenance["colluvium_left"]["age"] == expected
+    assert not st.bodies["colluvium_left"].is_empty
+    assert np.isclose(st.sediment_out, 0.0, atol=1e-6)
+
+
 def test_retreat_buries_the_wall_base_and_decelerates():
     st = _abandoned_left_wall()
     st.retreat("left", 2.0)

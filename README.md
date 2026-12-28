@@ -71,9 +71,13 @@ The symmetric `Terrapin` above holds the channel at a fixed position. The
   the wall it advances into and (at transport capacity) leaving a channel belt.
 - **`avulse(x)`** — a discontinuous hop that abandons the old channel in place,
   preserving its belt to be buried by later aggradation.
-- **`retreat(side, dx)`** — a **hillslope** process: an abandoned wall retreats
+- **`retreat(side, dx, age=None)`** — a **hillslope** process: an abandoned wall retreats
   parallel and sheds **talus** at its base. This is the river-*absent* counterpart
   to the channel's work — the interplay a migrating channel unlocks.
+  Pass a point or a `(start, end)` span to date the shed material. For example,
+  two additions to the left apron at `age=15` and `age=(12, 9)` give
+  `st.provenance["colluvium_left"]["age"] == (15, 9)`. The span stays unknown
+  if any addition was undated. A new apron starts its own record.
 
 All the channel motions are special cases of one primitive, **`sweep(x1, z1)`**: a
 level move is `migrate`, a vertical move is `incise`/`aggrade`, and a *diagonal*
