@@ -81,6 +81,8 @@ class Terrapin(object):
         """
         Incise the channel bed to z_ch, carving a flat channel of the current
         width. The eroded material is swept away by the river as sediment.
+        At the current elevation a wider channel can still cut material,
+        but a level move does not abandon a surface.
 
         Incision is the abandoning event: every surface it strands above the new
         bed -- the old channel floor, buried-then-re-exposed benches, the valley
@@ -88,7 +90,13 @@ class Terrapin(object):
         (start, end) span if the incision took time) is stamped on each surface
         newly abandoned by this cut; surfaces already abandoned keep their age.
         """
-        self._abandon_stranded(z_ch, age)
+        self.deposited = 0.
+        if z_ch != self.z_ch:
+            self._abandon_stranded(z_ch, age)
+        elif geometry._channel_is_clear(self.bodies, 0., z_ch, self.channel_width):
+            self.eroded = {n: 0.0 for n in self.bodies}
+            self.sediment_out = 0.
+            return
         self.bodies, self.eroded = geometry.incise(
             self.bodies, z_ch, self.repose_angles,
             floor_half_width=self.channel_width / 2.)

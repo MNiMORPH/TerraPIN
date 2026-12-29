@@ -44,11 +44,35 @@ def test_default_channel_width_is_a_point():
     assert np.isclose(tp.compute_valley_width(), 0.0, atol=1e-6)
 
 
+def test_point_channel_can_cut_at_a_preset_bed_elevation():
+    tp = fresh()
+    tp.set_channel_elevation(-15.0)
+    tp.incise(-15.0)                       # the initial rock still fills the notch
+    assert tp.sediment_out > 0.0
+    tp.incise(-15.0)
+    assert tp.sediment_out == 0.0
+
+
 def test_plane_laterally_widens_and_exports_sediment():
     tp = fresh()
     tp.incise(-20.0)
     tp.plane_laterally(30.0)
     assert tp.channel_width == 30.0
+    assert np.isclose(tp.compute_valley_width(), 30.0)
+    assert tp.sediment_out > 0.0
+
+
+def test_same_bed_incision_does_not_redate_terraces_or_block_widening():
+    tp = fresh()
+    tp.set_channel_width(16.0)
+    tp.incise(-20.0)                       # abandonment age unknown
+    tp.incise(-20.0, age=5.0)
+    assert tp.terraces()[0]["age"] is None
+    assert not any(tp.eroded.values())
+    assert tp.sediment_out == 0.0
+
+    tp.plane_laterally(30.0)
+    assert tp.z_ch == -20.0
     assert np.isclose(tp.compute_valley_width(), 30.0)
     assert tp.sediment_out > 0.0
 

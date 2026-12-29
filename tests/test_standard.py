@@ -165,6 +165,40 @@ def test_migrate_to_same_position_is_a_noop():
         assert np.isclose(st.bodies[name].area, area)
 
 
+@pytest.mark.parametrize("operation", ["incise", "sweep"])
+def test_stationary_bed_preserves_banks_before_lateral_erosion(operation):
+    st = fresh(width=16.0)
+    st.set_channel_depth(4.0)
+    st.establish_channel()
+    before = st.bodies.copy()
+    surfaces = [s.copy() for s in st.surfaces]
+
+    if operation == "incise":
+        st.incise(st.z_ch, age=1.0)
+    else:
+        st.sweep(st.x_ch, st.z_ch, age=1.0)
+
+    assert st.bodies == before
+    assert st.surfaces == surfaces
+    assert not any(st.eroded.values())
+    assert st.deposited == st.area_out == st.sediment_out == 0.0
+
+    st.sweep(25.0, st.z_ch)
+    assert st.z_ch == -4.0
+    assert st.sediment_out > 0.0
+    loss = sum(g.area for g in before.values()) - sum(g.area for g in st.bodies.values())
+    assert np.isclose(loss, st.area_out)
+
+
+def test_same_bed_incision_still_cuts_a_wider_channel():
+    st = fresh(width=16.0)
+    st.incise(-15.0)
+    st.set_channel_width(30.0)
+    st.incise(-15.0)
+    assert np.isclose(st.compute_valley_width(), 30.0)
+    assert st.sediment_out > 0.0
+
+
 def test_migrate_left_and_right_are_mirror_images():
     # From a symmetric initial valley, migrating right by d and left by d give
     # mirror-image results (equal areas, equal eroded volumes).
