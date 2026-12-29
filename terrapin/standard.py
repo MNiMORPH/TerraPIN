@@ -130,19 +130,32 @@ class StandardTerrapin(object):
         Incise the channel bed to z_ch at the current position x_ch, cutting BOTH
         walls: a flat channel of the current width with a material-following repose
         wall rising up-valley on each side. Eroded material is swept away as
-        sediment.
+        sediment. At the current elevation, cut only if the prescribed channel
+        still contains material (e.g. after widening). No surface is abandoned
+        by a level move.
 
         Incision is an abandoning event: every surface it strands above the new bed
         -- straths, buried-then-exposed benches, the valley margins on both sides --
         becomes a terrace. The optional `age` (a point, or a (start, end) span) is
         stamped on each surface newly abandoned by this cut.
         """
-        self._abandon_stranded(z_ch, age)
+        if z_ch != self.z_ch:
+            self._abandon_stranded(z_ch, age)
+        elif self._channel_is_clear():
+            self._no_transport()
+            return
         # incision is the in-place (x unchanged) case of the erosion sweep: both
         # walls are cut, the strath is the flat floor at z_ch
         self._sweep_erode(self.x_ch, z_ch)
         self._fill_banks(age)
         self._coalesce_bodies()
+
+    def _no_transport(self):
+        """Clear the last operation's fluxes without changing the valley."""
+        self.eroded = {n: 0.0 for n in self.bodies}
+        self.deposited = 0.0
+        self.area_out = 0.0
+        self.sediment_out = 0.0
 
     def migrate(self, x_new, at_capacity=False, age=None):
         """
@@ -166,10 +179,7 @@ class StandardTerrapin(object):
         reported sediment_out is the net export (eroded minus any belt deposited).
         """
         if x_new == self.x_ch:
-            self.eroded = {n: 0.0 for n in self.bodies}
-            self.deposited = 0.0
-            self.area_out = 0.0
-            self.sediment_out = 0.0
+            self._no_transport()
             return
         # migration is the horizontal (z unchanged) case of the sweep
         self.sweep(x_new, self.z_ch, at_capacity=at_capacity, age=age)
@@ -250,6 +260,9 @@ class StandardTerrapin(object):
         additionally abandons stranded surfaces and lines its banks; call it for
         that bookkeeping.)
         """
+        if x1 == self.x_ch and z1 == self.z_ch and self._channel_is_clear():
+            self._no_transport()
+            return
         if z1 > self.z_ch:
             self._sweep_deposit(x1, z1, age)
         else:
@@ -506,6 +519,10 @@ class StandardTerrapin(object):
         of. Slope retreat sources from this and pours talus (colluvium) beside it."""
         return unary_union([g for n, g in self.bodies.items()
                             if "colluvium" not in n and not g.is_empty])
+
+    def _channel_is_clear(self):
+        return geometry._channel_is_clear(
+            self.bodies, self.x_ch, self.z_ch, self.channel_width)
 
     def _wall_wedge(self, z_ch, floor_half_width, x_axis, side):
         """One wall's eroded wedge, with the channel axis at x_axis.

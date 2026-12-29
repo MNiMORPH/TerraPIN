@@ -111,8 +111,8 @@ class BmiStandardTerrapin(_BmiBase):
         m = self._model
         x_target = self._values["channel__x_position"][0]
         z_target = self._values["channel_bottom__elevation"][0]
-        if x_target != m.x_ch:
-            m.migrate(x_target)                      # lateral (Dz = 0)
+        # A zero-distance migration clears the previous step's fluxes.
+        m.migrate(x_target)
         if z_target != m.z_ch:
             m.sweep(m.x_ch, z_target)                # vertical (Dx = 0)
         self._refresh()

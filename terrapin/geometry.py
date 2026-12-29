@@ -40,6 +40,23 @@ def _material_at(bodies, x, z):
     return None
 
 
+def _channel_is_clear(bodies, x_ch, z_ch, width):
+    """An unchanged bed can still cut material if the channel was widened.
+
+    Check the open column above the bed, ignoring contact along its edges.
+    The same test works for a half-section ending at x_ch and a full valley.
+    """
+    top = max((g.bounds[3] for g in bodies.values() if not g.is_empty), default=z_ch)
+    if top <= z_ch:
+        return True
+    if width == 0.0:             # a point channel can still cut its first notch
+        axis = LineString([(x_ch, z_ch), (x_ch, top)])
+        return all(g.intersection(axis).length == 0.0 for g in bodies.values())
+    half = width / 2.
+    column = box(x_ch - half, z_ch, x_ch + half, top)
+    return all(g.intersection(column).area == 0.0 for g in bodies.values())
+
+
 def repose_wall(z_ch, bodies, repose_angles, x0=0.0,
                 _eps=1e-7, _reach=1.0e5, _maxit=500):
     """Vertices of the failure wall rising from the channel bottom.
