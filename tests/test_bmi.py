@@ -66,6 +66,29 @@ def test_lateral_migrate_widens_the_valley():
     assert one(b, "valley__width") > w0                          # strath is wider now
 
 
+def test_stationary_steps_do_not_repeat_the_last_sediment_flux():
+    b = make()
+    solid = "channel_solid_sediment__volume"
+    bulk = "channel_bulk_sediment__area"
+    b.set_value("channel_bottom__elevation", np.array([-15.0]))
+    b.update()
+    assert 0.0 < one(b, solid) < one(b, bulk)
+    width = one(b, "valley__width")
+
+    b.update()
+    assert one(b, solid) == one(b, bulk) == 0.0
+    assert one(b, "valley__width") == width
+
+    # The bed is still at -15 m, but a lateral move must export sediment.
+    b.set_value("channel__x_position", np.array([35.0]))
+    b.update()
+    assert one(b, "channel_bottom__elevation") == -15.0
+    assert one(b, "valley__width") > width
+    assert 0.0 < one(b, solid) < one(b, bulk)
+    b.update_until(5.0)
+    assert one(b, solid) == one(b, bulk) == 0.0
+
+
 def test_time_advances_per_update():
     b = make()
     assert b.get_current_time() == 0.0
